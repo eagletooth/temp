@@ -10,7 +10,6 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DAA_DIR = REPO_ROOT / "daa"
-BANNER = "=" * 70
 EXPECTED_COUNT = 22
 GCC_FLAGS = ["gcc", "-Wall", "-Wextra", "-Werror", "-std=c11"]
 
@@ -83,6 +82,10 @@ class TestDAACSolutions(unittest.TestCase):
         self.assertEqual(len({r - c for r, c in enumerate(cols)}), n, "Main diagonal conflict")
         self.assertEqual(len({r + c for r, c in enumerate(cols)}), n, "Anti-diagonal conflict")
 
+    def _assert_lines_in_order(self, out: str, expected_lines: list[str]) -> None:
+        lines = out.splitlines()
+        self.assertEqual(lines, expected_lines)
+
     def test_00_inventory_exact_22_files(self) -> None:
         self.assertEqual(len(self.c_files), EXPECTED_COUNT)
         numbers = []
@@ -111,164 +114,276 @@ class TestDAACSolutions(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, f"Non-zero exit for {stem}: {run.stderr}")
                 self.assertEqual(run.stderr, "", f"Unexpected stderr for {stem}: {run.stderr}")
                 self.assertTrue(run.stdout.strip(), f"Empty stdout for {stem}")
+                self.assertTrue(run.stdout.endswith("\n"), f"Stdout does not end with newline for {stem}")
+                self.assertFalse(run.stdout.endswith("\n\n"), f"Trailing blank line in {stem}")
+                self.assertNotIn("\r", run.stdout, f"Unexpected CR in {stem}")
 
     def test_03_consistent_output_formatting(self) -> None:
+        complexity_stems = {
+            "01_shell_sort_knuth",
+            "02_shell_sort_ordinary",
+            "03_heap_sort_max_asc",
+            "04_heap_sort_min_desc",
+            "09_kruskal_mst_5v",
+            "10_kruskal_mst_7v",
+            "17_n_queens_4x4",
+            "18_n_queens_8x8",
+            "19_hamiltonian_cycles_4v_g1",
+            "20_hamiltonian_cycles_4v_g2",
+            "21_hamiltonian_cycles_5v",
+        }
         for path in self.c_files:
             stem = path.stem
-            nn = stem[:2]
             with self.subTest(file=stem):
                 out = self._stdout(stem)
                 lines = out.splitlines()
-                self.assertGreaterEqual(len(lines), 10)
-                self.assertEqual(lines[0], BANNER)
-                self.assertRegex(lines[1], rf"^Question {nn}: .+$")
-                self.assertEqual(lines[2], BANNER)
-                self.assertEqual(lines[-1], BANNER)
-
-                required_markers = [
-                    "\nInput:\n",
-                    "\nOutput:\n",
-                    "\nComplexity:\n",
-                    "\n  Time  :",
-                    "\n  Space :",
-                ]
-                positions = []
-                for marker in required_markers:
-                    idx = out.find(marker)
-                    self.assertNotEqual(idx, -1, f"Missing {marker.strip()} in {stem}")
-                    positions.append(idx)
-                self.assertEqual(positions, sorted(positions), f"Out-of-order sections in {stem}")
+                self.assertGreaterEqual(len(lines), 1)
+                self.assertNotIn("=" * 10, out, f"Unexpected legacy banner in {stem}")
+                self.assertNotIn("\nInput:\n", out, f"Unexpected Input header in {stem}")
+                self.assertNotIn("\nOutput:\n", out, f"Unexpected Output header in {stem}")
+                self.assertNotRegex(lines[0], r"^Question \d{2}:")
+                for line in lines:
+                    self.assertEqual(line, line.rstrip(), f"Trailing whitespace in {stem}: {line!r}")
+                if stem in complexity_stems:
+                    self.assertRegex(
+                        lines[-1],
+                        r"^Time Complexity: .+ \| Space Complexity: .+$",
+                        f"Missing or malformed complexity line in {stem}",
+                    )
 
     def test_q01_shell_sort_knuth(self) -> None:
         out = self._stdout("01_shell_sort_knuth")
-        self.assertIn("Knuth Gaps     : [4, 1]", out)
-        self.assertIn("After gap 4  : [36, 69, 38, 46, 82, 96, 85]", out)
-        self.assertIn("After gap 1  : [36, 38, 46, 69, 82, 85, 96]", out)
-        self.assertIn("Sorted Array : [36, 38, 46, 69, 82, 85, 96]", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Sorted array: 36 38 46 69 82 85 96",
+                "Time Complexity: O(n^(3/2)) worst, O(n log n) best | Space Complexity: O(1)",
+            ],
+        )
 
     def test_q02_shell_sort_ordinary(self) -> None:
         out = self._stdout("02_shell_sort_ordinary")
-        self.assertIn("[3, 1]", out)
-        self.assertIn("After gap = 3    : [25, 38, 46, 69, 67, 64, 85]", out)
-        self.assertIn("After gap = 1    : [25, 38, 46, 64, 67, 69, 85]", out)
-        self.assertIn("Sorted Ascending : [25, 38, 46, 64, 67, 69, 85]", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Sorted array: 25 38 46 64 67 69 85",
+                "Time Complexity: O(n^2) worst, O(n log n) best | Space Complexity: O(1)",
+            ],
+        )
 
     def test_q03_heap_sort_max_asc(self) -> None:
         out = self._stdout("03_heap_sort_max_asc")
-        self.assertIn("Constructed Max Heap : [236, 105, 96, 67, 82, 38, 25, 25, 46, 69]", out)
-        self.assertIn("Sorted (Ascending)   : [25, 25, 38, 46, 67, 69, 82, 96, 105, 236]", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Sorted array: 25 25 38 46 67 69 82 96 105 236",
+                "Time Complexity: O(n log n) | Space Complexity: O(1)",
+            ],
+        )
 
     def test_q04_heap_sort_min_desc(self) -> None:
         out = self._stdout("04_heap_sort_min_desc")
-        self.assertIn("Min Heap      : [25, 26, 29, 37, 46, 67, 82, 96]", out)
-        self.assertIn("Sorted (Desc) : [96, 82, 67, 46, 37, 29, 26, 25]", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Sorted array: 96 82 67 46 37 29 26 25",
+                "Time Complexity: O(n log n) | Space Complexity: O(1)",
+            ],
+        )
 
     def test_q05_fractional_knapsack_cap50(self) -> None:
         out = self._stdout("05_fractional_knapsack_cap50")
-        self.assertIn("Item 1 : fraction = 1.00 (10.00 / 10.00), profit gained = 60.00", out)
-        self.assertIn("Item 2 : fraction = 1.00 (20.00 / 20.00), profit gained = 100.00", out)
-        self.assertIn("Item 3 : fraction = 0.67 (20.00 / 30.00), profit gained = 80.00", out)
-        self.assertIn("Maximum Profit : 240.00", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Weight: 10, Profit: 60, Ratio: 6.00, Fraction: 1.00",
+                "Weight: 20, Profit: 100, Ratio: 5.00, Fraction: 1.00",
+                "Weight: 30, Profit: 120, Ratio: 4.00, Fraction: 0.67",
+                "Maximum profit: 240.00",
+            ],
+        )
 
     def test_q06_fractional_knapsack_cap60(self) -> None:
         out = self._stdout("06_fractional_knapsack_cap60")
-        self.assertIn("Item 1 : weight = 20, profit = 100, ratio = 5.00, fraction = 1.00, profit gained = 100.00", out)
-        self.assertIn("Item 4 : weight = 10, profit =  50, ratio = 5.00, fraction = 1.00, profit gained =  50.00", out)
-        self.assertIn("Item 2 : weight = 30, profit = 120, ratio = 4.00, fraction = 1.00, profit gained = 120.00", out)
-        self.assertIn("Item 3 : weight = 40, profit = 160, ratio = 4.00, fraction = 0.00, profit gained =   0.00", out)
-        self.assertIn("Maximum Profit : 270.00", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Selected items:",
+                "Weight: 20, Profit: 100, Ratio: 5.00, Fraction: 1.00",
+                "Weight: 10, Profit: 50, Ratio: 5.00, Fraction: 1.00",
+                "Weight: 30, Profit: 120, Ratio: 4.00, Fraction: 1.00",
+                "Maximum profit: 270.00",
+            ],
+        )
 
     def test_q07_knapsack_01_greedy_cap60(self) -> None:
         out = self._stdout("07_knapsack_01_greedy_cap60")
-        self.assertRegex(out, r"1\s+20\s+100\s+5\.00\s+SELECTED")
-        self.assertRegex(out, r"4\s+10\s+50\s+5\.00\s+SELECTED")
-        self.assertRegex(out, r"2\s+30\s+120\s+4\.00\s+SELECTED")
-        self.assertRegex(out, r"3\s+40\s+160\s+4\.00\s+SKIPPED")
-        self.assertIn("Total Weight   : 60/60", out)
-        self.assertIn("Maximum Profit : 270", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Selected items (weight, profit):",
+                "  weight=20, profit=100, ratio=5.00",
+                "  weight=10, profit=50, ratio=5.00",
+                "  weight=30, profit=120, ratio=4.00",
+                "Maximum profit: 270",
+            ],
+        )
 
     def test_q08_knapsack_01_greedy_cap50(self) -> None:
         out = self._stdout("08_knapsack_01_greedy_cap50")
-        self.assertIn("Item 1 : weight = 10, profit =  60, P/W = 6.00 -> TAKEN", out)
-        self.assertIn("Item 2 : weight = 20, profit = 100, P/W = 5.00 -> TAKEN", out)
-        self.assertIn("Item 3 : weight = 30, profit = 120, P/W = 4.00 -> SKIPPED", out)
-        self.assertIn("Total Weight  : 30/50", out)
-        self.assertIn("Greedy Profit : 160", out)
-        self.assertIn("Note (DP Exact Optimal) : 220", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Selected items (weight, profit):",
+                "  (10, 60)",
+                "  (20, 100)",
+                "Maximum profit: 160",
+            ],
+        )
 
     def test_q09_kruskal_mst_5v(self) -> None:
         out = self._stdout("09_kruskal_mst_5v")
-        self.assertIn("Selected MST Edges : B-C:1, A-B:2, B-D:4, C-E:6", out)
-        self.assertIn("Total Minimum Cost : 13", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "MST edges:",
+                "B - C : 1",
+                "A - B : 2",
+                "B - D : 4",
+                "C - E : 6",
+                "Total MST cost: 13",
+                "Time Complexity: O(E log E) | Space Complexity: O(V + E)",
+            ],
+        )
 
     def test_q10_kruskal_mst_7v(self) -> None:
         out = self._stdout("10_kruskal_mst_7v")
-        self.assertIn("Selected MST Edges : B-D:5, A-B:6, C-F:9, E-F:10, B-C:11, F-G:12", out)
-        self.assertIn("Total Minimum Cost : 53", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "MST edges:",
+                "B - D : 5",
+                "A - B : 6",
+                "C - F : 9",
+                "E - F : 10",
+                "B - C : 11",
+                "F - G : 12",
+                "Total MST cost: 53",
+                "Time Complexity: O(E log E) | Space Complexity: O(V + E)",
+            ],
+        )
 
     def test_q11_sum_of_subsets_30(self) -> None:
         out = self._stdout("11_sum_of_subsets_30")
-        self.assertIn("{5, 10, 15} (Sum = 30)", out)
-        self.assertIn("{5, 12, 13} (Sum = 30)", out)
-        self.assertIn("{12, 18} (Sum = 30)", out)
-        self.assertIn("Total Subsets : 3 found", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Subsets with sum 30:",
+                "{ 5 10 15 }",
+                "{ 5 12 13 }",
+                "{ 12 18 }",
+            ],
+        )
+        for subset in ([5, 10, 15], [5, 12, 13], [12, 18]):
+            self.assertEqual(sum(subset), 30)
 
     def test_q12_sum_of_subsets_27(self) -> None:
         out = self._stdout("12_sum_of_subsets_27")
-        self.assertIn("{4, 7, 16} (sum = 27)", out)
-        self.assertIn("{7, 9, 11} (sum = 27)", out)
-        self.assertIn("{11, 16} (sum = 27)", out)
-        self.assertIn("Total Valid Subsets : 3 found", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Subsets with sum 27:",
+                "{ 4 7 16 }",
+                "{ 7 9 11 }",
+                "{ 11 16 }",
+            ],
+        )
+        for subset in ([4, 7, 16], [7, 9, 11], [11, 16]):
+            self.assertEqual(sum(subset), 27)
 
     def test_q13_tsp_exact_vs_approx(self) -> None:
         out = self._stdout("13_tsp_exact_vs_approx")
-        self.assertIn("Exact Optimal Tour     : A -> C -> B -> D -> A (cost = 56)", out)
-        self.assertIn("Nearest Neighbour Tour : A -> B -> C -> D -> A (cost = 58)", out)
-        self.assertIn("Absolute Error         : 2", out)
-        self.assertIn("Relative Error         : 3.57%", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Optimal tour: A -> C -> B -> D -> A (Cost: 56)",
+                "Nearest Neighbour tour: A -> B -> C -> D -> A (Cost: 58)",
+                "Approximation error: 2 (3.57%)",
+            ],
+        )
 
     def test_q14_merge_sort_transactions(self) -> None:
         out = self._stdout("14_merge_sort_transactions")
-        self.assertIn("Transaction Records (n = 8) : [25, 69, 38, 46, 82, 96, 25, 67]", out)
-        self.assertIn("Sorted Ascending            : [25, 25, 38, 46, 67, 69, 82, 96]", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Sorted transactions: 25 25 38 46 67 69 82 96",
+            ],
+        )
 
     def test_q15_dijkstra_shortest_path(self) -> None:
         out = self._stdout("15_dijkstra_shortest_path")
-        self.assertIn("A -> A : Distance =  0 | Path: A", out)
-        self.assertIn("A -> B : Distance =  4 | Path: A -> B", out)
-        self.assertIn("A -> C : Distance =  7 | Path: A -> B -> C", out)
-        self.assertIn("A -> D : Distance = 12 | Path: A -> B -> D", out)
-        self.assertIn("A -> E : Distance =  7 | Path: A -> E", out)
-        self.assertIn("Summary : A:0, B:4, C:7, D:12, E:7", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Shortest paths from A:",
+                "A -> A : 0 (A)",
+                "A -> B : 4 (A -> B)",
+                "A -> C : 7 (A -> B -> C)",
+                "A -> D : 12 (A -> B -> D)",
+                "A -> E : 7 (A -> E)",
+            ],
+        )
 
     def test_q16_bellman_ford_shortest_path(self) -> None:
         out = self._stdout("16_bellman_ford_shortest_path")
-        self.assertIn("Negative Cycle Detected : No", out)
-        self.assertIn("A -> A : Distance =  0, Path = A", out)
-        self.assertIn("A -> B : Distance =  4, Path = A -> B", out)
-        self.assertIn("A -> C : Distance =  7, Path = A -> B -> C", out)
-        self.assertIn("A -> D : Distance = 12, Path = A -> B -> D", out)
-        self.assertIn("A -> E : Distance =  7, Path = A -> E", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Shortest paths from A:",
+                "A -> A : 0 (A)",
+                "A -> B : 4 (A -> B)",
+                "A -> C : 7 (A -> B -> C)",
+                "A -> D : 12 (A -> B -> C -> D)",
+                "A -> E : 7 (A -> E)",
+            ],
+        )
 
     def test_q17_n_queens_4x4(self) -> None:
         out = self._stdout("17_n_queens_4x4")
-        self.assertIn("Total Solutions : 2", out)
-        self.assertIn("[1, 3, 0, 2] (1-based: [2, 4, 1, 3])", out)
-        self.assertIn("[2, 0, 3, 1] (1-based: [3, 1, 4, 2])", out)
+        lines = out.splitlines()
+        self.assertIn("Solution 1:", lines)
+        self.assertIn("Solution 2:", lines)
+        self.assertIn("Total solutions: 2", lines)
+        self.assertIn("Time Complexity: O(N!) | Space Complexity: O(N)", lines)
+        self.assertRegex(out, r"Execution time: \d+\.\d+ ms")
+
         board_rows = [
-            line for line in out.splitlines() if re.match(r"^\s+[Q.](\s+[Q.]){3}\s*$", line)
+            line for line in lines if re.match(r"^[Q.](\s[Q.]){3}$", line)
         ]
         self.assertEqual(len(board_rows), 8)
         self._assert_n_queens_board(board_rows[:4], 4)
         self._assert_n_queens_board(board_rows[4:], 4)
+        self.assertEqual(
+            board_rows[:4],
+            [". Q . .", ". . . Q", "Q . . .", ". . Q ."],
+        )
+        self.assertEqual(
+            board_rows[4:],
+            [". . Q .", "Q . . .", ". . . Q", ". Q . ."],
+        )
 
     def test_q18_n_queens_8x8(self) -> None:
         out = self._stdout("18_n_queens_8x8")
-        self.assertIn("Total Valid Sols    : 92", out)
-        self.assertIn("Solution 1 (1-based column vector) : [1, 5, 8, 6, 3, 7, 2, 4]", out)
-        self.assertIn("Solution 2 (1-based column vector) : [1, 6, 8, 3, 7, 4, 2, 5]", out)
+        lines = out.splitlines()
+        self.assertIn("Solution 1:", lines)
+        self.assertIn("Solution 2:", lines)
+        self.assertIn("Total solutions: 92 (showing 2)", lines)
+        self.assertIn("Time Complexity: O(N!) | Space Complexity: O(N)", lines)
+        self.assertRegex(out, r"Execution time: \d+\.\d+ ms")
+
         board_rows = [
-            line for line in out.splitlines() if re.match(r"^\s+[Q.](\s+[Q.]){7}\s*$", line)
+            line for line in lines if re.match(r"^[Q.](\s[Q.]){7}$", line)
         ]
         self.assertEqual(len(board_rows), 16)
         self._assert_n_queens_board(board_rows[:8], 8)
@@ -276,28 +391,50 @@ class TestDAACSolutions(unittest.TestCase):
 
     def test_q19_hamiltonian_cycles_4v_g1(self) -> None:
         out = self._stdout("19_hamiltonian_cycles_4v_g1")
-        self.assertIn("Cycle 1       : A -> B -> C -> D -> A", out)
-        self.assertIn("Cycle 2       : A -> D -> C -> B -> A", out)
-        self.assertIn("Total Cycles  : 2 found", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Hamiltonian cycles from A:",
+                "A -> B -> C -> D -> A",
+                "A -> D -> C -> B -> A",
+                "Time Complexity: O(V!) | Space Complexity: O(V)",
+            ],
+        )
 
     def test_q20_hamiltonian_cycles_4v_g2(self) -> None:
         out = self._stdout("20_hamiltonian_cycles_4v_g2")
-        self.assertIn("Cycle 1         : A -> B -> D -> C -> A", out)
-        self.assertIn("Cycle 2         : A -> C -> D -> B -> A", out)
-        self.assertIn("Total Cycles    : 2 found", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Hamiltonian cycles from A:",
+                "A -> B -> D -> C -> A",
+                "A -> C -> D -> B -> A",
+                "Time Complexity: O(V!) | Space Complexity: O(V)",
+            ],
+        )
 
     def test_q21_hamiltonian_cycles_5v(self) -> None:
         out = self._stdout("21_hamiltonian_cycles_5v")
-        self.assertIn("Cycle 1         : A -> B -> C -> D -> E -> A", out)
-        self.assertIn("Cycle 2         : A -> E -> D -> C -> B -> A", out)
-        self.assertIn("Total Cycles    : 2 found", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Hamiltonian cycles from A:",
+                "A -> B -> C -> D -> E -> A",
+                "A -> E -> D -> C -> B -> A",
+                "Time Complexity: O(V!) | Space Complexity: O(V)",
+            ],
+        )
 
     def test_q22_tsp_5_cities_exact_vs_nn(self) -> None:
         out = self._stdout("22_tsp_5_cities_exact_vs_nn")
-        self.assertIn("Exact Optimal Tour     : A -> B -> C -> E -> D -> A (cost = 90)", out)
-        self.assertIn("Nearest Neighbour Tour : A -> B -> D -> E -> C -> A (cost = 95)", out)
-        self.assertIn("Absolute Error         : 5", out)
-        self.assertIn("Relative Error         : 5.56%", out)
+        self._assert_lines_in_order(
+            out,
+            [
+                "Optimal tour: A -> B -> C -> E -> D -> A (Cost: 90)",
+                "Nearest Neighbour tour: A -> B -> D -> E -> C -> A (Cost: 95)",
+                "Approximation error: 5 (5.56%)",
+            ],
+        )
 
 
 if __name__ == "__main__":

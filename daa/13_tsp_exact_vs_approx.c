@@ -1,182 +1,78 @@
 #include <limits.h>
-#include <stdbool.h>
-#include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 
-#define NUM_CITIES 4
+#define N 4
 
-typedef struct {
-    size_t tour[NUM_CITIES + 1];
-    int cost;
-} TspResult;
-
-static void print_tour(const char names[NUM_CITIES],
-                       const size_t tour[NUM_CITIES + 1],
-                       size_t n) {
-    for (size_t i = 0; i <= n; ++i) {
-        printf("%c", names[tour[i]]);
-        if (i < n) {
-            printf(" -> ");
-        }
+void printTour(const char *label, const int tour[], int cost) {
+    printf("%s: ", label);
+    for (int i = 0; i <= N; i++) {
+        printf("%c%s", 'A' + tour[i], i < N ? " -> " : "");
     }
+    printf(" (Cost: %d)\n", cost);
 }
 
-static void print_matrix(const char names[NUM_CITIES],
-                         const int dist[NUM_CITIES][NUM_CITIES],
-                         size_t n) {
-    printf("  Distance Matrix:\n");
-    printf("       ");
-    for (size_t j = 0; j < n; ++j) {
-        printf("%4c", names[j]);
-    }
-    printf("\n");
-    for (size_t i = 0; i < n; ++i) {
-        printf("    %c :", names[i]);
-        for (size_t j = 0; j < n; ++j) {
-            printf("%4d", dist[i][j]);
-        }
-        printf("\n");
-    }
-}
-
-static void tsp_backtrack(const int dist[NUM_CITIES][NUM_CITIES],
-                          size_t n,
-                          size_t start,
-                          size_t depth,
-                          int current_cost,
-                          bool visited[NUM_CITIES],
-                          size_t current_tour[NUM_CITIES + 1],
-                          TspResult *best) {
-    if (depth == n) {
-        int return_edge = dist[current_tour[n - 1]][start];
-        if (return_edge > 0) {
-            int total_cost = current_cost + return_edge;
-            if (total_cost < best->cost) {
-                best->cost = total_cost;
-                for (size_t i = 0; i < n; ++i) {
-                    best->tour[i] = current_tour[i];
-                }
-                best->tour[n] = start;
+void tspExact(int dist[4][4], int pos, int count, int cost,
+              int visited[], int cur[], int bestTour[], int *bestCost) {
+    if (count == N && dist[pos][0] > 0) {
+        int total = cost + dist[pos][0];
+        if (total < *bestCost) {
+            *bestCost = total;
+            for (int i = 0; i < N; i++) {
+                bestTour[i] = cur[i];
             }
+            bestTour[N] = 0;
         }
         return;
     }
-
-    size_t prev = current_tour[depth - 1];
-    for (size_t next = 0; next < n; ++next) {
-        if (!visited[next] && dist[prev][next] > 0) {
-            visited[next] = true;
-            current_tour[depth] = next;
-            tsp_backtrack(dist, n, start, depth + 1,
-                          current_cost + dist[prev][next],
-                          visited, current_tour, best);
-            visited[next] = false;
+    for (int next = 0; next < N; next++) {
+        if (!visited[next] && dist[pos][next] > 0) {
+            visited[next] = 1;
+            cur[count] = next;
+            tspExact(dist, next, count + 1, cost + dist[pos][next],
+                     visited, cur, bestTour, bestCost);
+            visited[next] = 0;
         }
     }
 }
 
-static TspResult solve_tsp_exact(const int dist[NUM_CITIES][NUM_CITIES],
-                                 size_t n,
-                                 size_t start) {
-    TspResult best;
-    best.cost = INT_MAX;
-    for (size_t i = 0; i <= n; ++i) {
-        best.tour[i] = start;
-    }
-
-    bool visited[NUM_CITIES] = {false};
-    size_t current_tour[NUM_CITIES + 1] = {0};
-
-    visited[start] = true;
-    current_tour[0] = start;
-
-    tsp_backtrack(dist, n, start, 1, 0, visited, current_tour, &best);
-    return best;
-}
-
-static TspResult solve_tsp_nearest_neighbour(const int dist[NUM_CITIES][NUM_CITIES],
-                                             size_t n,
-                                             size_t start) {
-    TspResult approx;
-    approx.cost = 0;
-
-    bool visited[NUM_CITIES] = {false};
-    size_t current = start;
-    visited[current] = true;
-    approx.tour[0] = current;
-
-    for (size_t step = 1; step < n; ++step) {
-        size_t nearest = n;
-        int min_dist = INT_MAX;
-
-        for (size_t candidate = 0; candidate < n; ++candidate) {
-            if (!visited[candidate] && dist[current][candidate] > 0 &&
-                dist[current][candidate] < min_dist) {
-                min_dist = dist[current][candidate];
-                nearest = candidate;
+int tspNearestNeighbour(int dist[4][4], int tour[]) {
+    int visited[N] = {1, 0, 0, 0};
+    int cur = 0, total = 0;
+    tour[0] = 0;
+    for (int step = 1; step < N; step++) {
+        int nearest = -1, minDist = INT_MAX;
+        for (int j = 0; j < N; j++) {
+            if (!visited[j] && dist[cur][j] > 0 && dist[cur][j] < minDist) {
+                minDist = dist[cur][j];
+                nearest = j;
             }
         }
-
-        if (nearest == n) {
-            approx.cost = INT_MAX;
-            return approx;
-        }
-
-        visited[nearest] = true;
-        approx.tour[step] = nearest;
-        approx.cost += min_dist;
-        current = nearest;
+        if (nearest == -1) return -1;
+        visited[nearest] = 1;
+        tour[step] = nearest;
+        total += minDist;
+        cur = nearest;
     }
-
-    if (dist[current][start] <= 0) {
-        approx.cost = INT_MAX;
-        return approx;
-    }
-
-    approx.cost += dist[current][start];
-    approx.tour[n] = start;
-    return approx;
+    tour[N] = 0;
+    return total + dist[cur][0];
 }
 
 int main(void) {
-    const char cities[NUM_CITIES] = {'A', 'B', 'C', 'D'};
-    const int dist[NUM_CITIES][NUM_CITIES] = {
-        /* A   B   C   D */
-        {  0, 10, 15, 12}, /* A */
-        { 10,  0, 11, 18}, /* B */
-        { 15, 11,  0, 25}, /* C */
-        { 12, 18, 25,  0}  /* D */
+    int dist[4][4] = {
+        { 0, 10, 15, 12},
+        {10,  0, 11, 18},
+        {15, 11,  0, 25},
+        {12, 18, 25,  0}
     };
-    const size_t start = 0;
+    int visited[N] = {1, 0, 0, 0}, cur[N + 1] = {0};
+    int optTour[N + 1], nnTour[N + 1], optCost = INT_MAX;
 
-    const TspResult exact = solve_tsp_exact(dist, NUM_CITIES, start);
-    const TspResult approx = solve_tsp_nearest_neighbour(dist, NUM_CITIES, start);
+    tspExact(dist, 0, 1, 0, visited, cur, optTour, &optCost);
+    int nnCost = tspNearestNeighbour(dist, nnTour);
+    int error = nnCost - optCost;
 
-    const int abs_error = abs(approx.cost - exact.cost);
-    const double rel_error_pct =
-        (exact.cost > 0) ? ((double)abs_error / (double)exact.cost) * 100.0 : 0.0;
-
-    printf("======================================================================\n");
-    printf("Question 13: TSP (Exact vs Nearest Neighbour Approximation)\n");
-    printf("======================================================================\n");
-    printf("Input:\n");
-    printf("  Cities (n = %d) : A, B, C, D (Start: %c)\n", NUM_CITIES, cities[start]);
-    printf("  Edges          : A-B:10, B-C:11, C-D:25, D-A:12, A-C:15, B-D:18\n");
-    print_matrix(cities, dist, NUM_CITIES);
-    printf("Output:\n");
-    printf("  Exact Optimal Tour     : ");
-    print_tour(cities, exact.tour, NUM_CITIES);
-    printf(" (cost = %d)\n", exact.cost);
-    printf("  Nearest Neighbour Tour : ");
-    print_tour(cities, approx.tour, NUM_CITIES);
-    printf(" (cost = %d)\n", approx.cost);
-    printf("  Absolute Error         : %d\n", abs_error);
-    printf("  Relative Error         : %.2f%%\n", rel_error_pct);
-    printf("Complexity:\n");
-    printf("  Time  : Exact O((n - 1)!) [O(n!)], Nearest Neighbour O(n^2)\n");
-    printf("  Space : Exact O(n), Nearest Neighbour O(n)\n");
-    printf("======================================================================\n");
-
+    printTour("Optimal tour", optTour, optCost);
+    printTour("Nearest Neighbour tour", nnTour, nnCost);
+    printf("Approximation error: %d (%.2f%%)\n", error, 100.0 * error / optCost);
     return 0;
 }

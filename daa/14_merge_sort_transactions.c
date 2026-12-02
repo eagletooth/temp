@@ -1,91 +1,42 @@
-#include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 
-/* Merge two sorted subarrays arr[left..mid] and arr[mid+1..right] stably. */
-static void merge(int arr[], int temp[], size_t left, size_t mid, size_t right) {
-    for (size_t idx = left; idx <= right; ++idx) {
-        temp[idx] = arr[idx];
+void merge(int arr[], int l, int m, int r) {
+    int n1 = m - l + 1;
+    int n2 = r - m;
+    int L[n1], R[n2];
+
+    for (int i = 0; i < n1; i++) L[i] = arr[l + i];
+    for (int j = 0; j < n2; j++) R[j] = arr[m + 1 + j];
+
+    int i = 0, j = 0, k = l;
+    while (i < n1 && j < n2) {
+        if (L[i] <= R[j]) arr[k++] = L[i++];
+        else arr[k++] = R[j++];
     }
-
-    size_t i = left;
-    size_t j = mid + 1;
-    size_t k = left;
-
-    while (i <= mid && j <= right) {
-        if (temp[i] <= temp[j]) {
-            arr[k++] = temp[i++];
-        } else {
-            arr[k++] = temp[j++];
-        }
-    }
-
-    while (i <= mid) {
-        arr[k++] = temp[i++];
-    }
-
-    while (j <= right) {
-        arr[k++] = temp[j++];
-    }
+    while (i < n1) arr[k++] = L[i++];
+    while (j < n2) arr[k++] = R[j++];
 }
 
-static void merge_sort_rec(int arr[], int temp[], size_t left, size_t right) {
-    if (left >= right) {
-        return;
+void mergeSort(int arr[], int l, int r) {
+    if (l < r) {
+        int m = l + (r - l) / 2;
+        mergeSort(arr, l, m);
+        mergeSort(arr, m + 1, r);
+        merge(arr, l, m, r);
     }
-
-    size_t mid = left + (right - left) / 2;
-    merge_sort_rec(arr, temp, left, mid);
-    merge_sort_rec(arr, temp, mid + 1, right);
-    merge(arr, temp, left, mid, right);
-}
-
-static int merge_sort(int arr[], size_t n) {
-    if (n < 2) {
-        return 0;
-    }
-
-    int *temp = malloc(n * sizeof(*temp));
-    if (temp == NULL) {
-        return -1;
-    }
-
-    merge_sort_rec(arr, temp, 0, n - 1);
-    free(temp);
-    return 0;
-}
-
-static void print_array(const char *label, const int arr[], size_t n) {
-    printf("%s[", label);
-    for (size_t i = 0; i < n; ++i) {
-        printf("%d%s", arr[i], (i + 1 < n) ? ", " : "");
-    }
-    printf("]\n");
 }
 
 int main(void) {
-    /* Transaction records from brief (46.82 PDF typo corrected to 46, 82). */
-    int transactions[] = {25, 69, 38, 46, 82, 96, 25, 67};
-    const size_t n = sizeof(transactions) / sizeof(transactions[0]);
+    /* PDF typo '46.82' interpreted as 46, 82 */
+    int arr[] = {25, 69, 38, 46, 82, 96, 25, 67};
+    int n = (int)(sizeof(arr) / sizeof(arr[0]));
 
-    printf("======================================================================\n");
-    printf("Question 14: Merge Sort (Divide-and-Conquer)\n");
-    printf("======================================================================\n");
-    printf("Input:\n");
-    printf("  Transaction Records (n = %zu) : ", n);
-    print_array("", transactions, n);
+    mergeSort(arr, 0, n - 1);
 
-    if (merge_sort(transactions, n) != 0) {
-        fprintf(stderr, "Error: failed to allocate merge buffer.\n");
-        return EXIT_FAILURE;
+    printf("Sorted transactions:");
+    for (int i = 0; i < n; i++) {
+        printf(" %d", arr[i]);
     }
-
-    printf("Output:\n");
-    print_array("  Sorted Ascending            : ", transactions, n);
-    printf("Complexity:\n");
-    printf("  Time  : O(n log n) (Best, Average, and Worst Cases; T(n) = 2T(n/2) + O(n))\n");
-    printf("  Space : O(n) auxiliary (temporary merge buffer + O(log n) recursion stack)\n");
-    printf("======================================================================\n");
-
-    return EXIT_SUCCESS;
+    printf("\n");
+    return 0;
 }
