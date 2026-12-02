@@ -1,0 +1,9 @@
+# Compiled binaries and build artifacts
+*.out
+*.o
+*.exe
+daa/bin/
+build/
+
+# SDD scratch workspace
+.superpowers/
